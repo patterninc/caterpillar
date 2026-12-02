@@ -24,6 +24,9 @@ The converter task transforms data between different formats. It receives record
 | `type` | string | `converter` | Must be "converter" |
 | `format` | string | - | Format to convert to (csv, html, sst, xlsx, xls, eml, protobuf) |
 | `delimiter` | string | - | SST only: separator between key and value |
+| `fail_on_error` | bool | `false` | Whether a conversion error fails the run. See [Error Handling](../../../../../README.md#error-handling). |
+
+The converter does not read `task_concurrency` or `context`: it always runs one worker, and a `context` block on it is ignored. Set context on a later task instead.
 
 ### CSV Format Options
 

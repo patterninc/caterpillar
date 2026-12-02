@@ -23,10 +23,14 @@ type core struct {
 	Delimiter string                                          `yaml:"delimiter,omitempty" json:"delimiter,omitempty" default:"\t"`
 }
 
+// mapper reads only the shared fields the converter honours. task_concurrency
+// and context are left unread: the csv converter keeps per-task state that
+// concurrent workers would race on.
 type mapper struct {
-	Name      string `yaml:"name" json:"name"`
-	Format    string `yaml:"format" json:"format"`
-	Delimiter string `yaml:"delimiter,omitempty" json:"delimiter,omitempty" default:"\t"`
+	Name        string `yaml:"name" json:"name"`
+	Format      string `yaml:"format" json:"format"`
+	Delimiter   string `yaml:"delimiter,omitempty" json:"delimiter,omitempty" default:"\t"`
+	FailOnError bool   `yaml:"fail_on_error,omitempty" json:"fail_on_error,omitempty"`
 }
 
 func New() (task.Task, error) {
@@ -65,6 +69,7 @@ func (c *core) UnmarshalYAML(unmarshal func(interface{}) error) error {
 	c.convert = obj.convert
 	c.Delimiter = m.Delimiter
 	c.Base.Name = m.Name
+	c.Base.FailOnError = m.FailOnError
 
 	return nil
 
