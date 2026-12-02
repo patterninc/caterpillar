@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/patterninc/caterpillar/internal/pkg/config"
 	"github.com/patterninc/caterpillar/internal/pkg/pipeline/ack"
@@ -27,7 +28,12 @@ const (
 
 type reader interface {
 	read(string) (io.ReadCloser, error)
-	parse(string) ([]string, error)
+	parse(string) ([]source, error)
+}
+
+type source struct {
+	path     string
+	modified time.Time
 }
 
 var (
@@ -51,6 +57,7 @@ type file struct {
 	StorageClass    storageClass             `yaml:"storage_class,omitempty" json:"storage_class,omitempty"`
 	Tags            map[string]config.String `yaml:"tags,omitempty" json:"tags,omitempty"`
 	Delimiter       string                   `yaml:"delimiter,omitempty" json:"delimiter,omitempty"`
+	NewestByStem    bool                     `yaml:"newest_by_stem,omitempty" json:"newest_by_stem,omitempty"`
 }
 
 func New() (task.Task, error) {
@@ -132,6 +139,10 @@ func (f *file) readFile(output chan<- *record.Record) error {
 		return err
 	}
 
+	if f.NewestByStem {
+		paths = newestByStem(paths)
+	}
+
 	// if no paths are found, return nil
 	if len(paths) == 0 {
 		return nil
@@ -147,11 +158,32 @@ func (f *file) readFile(output chan<- *record.Record) error {
 			break
 		}
 		g.Go(func() error {
-			return f.emitFile(reader, path, output)
+			return f.emitFile(reader, path.path, output)
 		})
 	}
 
 	return g.Wait()
+
+}
+
+// newestByStem keeps the most recently modified of the files that share a
+// directory and a name without its extension.
+func newestByStem(paths []source) []source {
+
+	kept := make([]source, 0, len(paths))
+	index := make(map[string]int, len(paths))
+
+	for _, p := range paths {
+		stem := strings.TrimSuffix(p.path, filepath.Ext(p.path))
+		if i, found := index[stem]; !found {
+			index[stem] = len(kept)
+			kept = append(kept, p)
+		} else if p.modified.After(kept[i].modified) {
+			kept[i] = p
+		}
+	}
+
+	return kept
 
 }
 

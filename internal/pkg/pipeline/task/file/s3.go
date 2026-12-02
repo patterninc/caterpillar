@@ -59,7 +59,7 @@ func (r *s3Reader) read(path string) (io.ReadCloser, error) {
 
 }
 
-func (r *s3Reader) parse(glob string) ([]string, error) {
+func (r *s3Reader) parse(glob string) ([]source, error) {
 
 	bucket, glob, err := s3client.ParseURI(glob)
 	if err != nil {
@@ -71,10 +71,10 @@ func (r *s3Reader) parse(glob string) ([]string, error) {
 		return nil, err
 	}
 
-	paths := make([]string, 0, len(objects))
+	paths := make([]source, 0, len(objects))
 	for _, object := range objects {
 		path := fmt.Sprintf("s3://%s/%s", bucket, *object.Key)
-		paths = append(paths, path)
+		paths = append(paths, source{path: path, modified: aws.ToTime(object.LastModified)})
 	}
 
 	return paths, nil
