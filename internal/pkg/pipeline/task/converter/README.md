@@ -22,8 +22,32 @@ The converter task transforms data between different formats. It receives record
 |-------|------|---------|-------------|
 | `name` | string | - | Task name for identification |
 | `type` | string | `converter` | Must be "converter" |
-| `format` | string | - | Format to convert to (csv, html, sst, xlsx, xls, eml, protobuf) |
+| `format` | string | - | Format to convert to (csv, tsv, html, sst, xlsx, xls, eml, protobuf), or `by_extension` |
 | `delimiter` | string | - | SST only: separator between key and value |
+| `extensions` | map | - | `by_extension` only: converter configuration per file extension |
+
+### By Extension
+
+`format: by_extension` converts each record with the converter listed under `extensions` for the extension (lowercase, without the dot) of the file it was read from, taken from the `CATERPILLAR_FILE_NAME_WRITE` context key set by the `file` and `sftp` tasks. A record whose extension is not listed is an error.
+
+```yaml
+tasks:
+  - name: read_report
+    type: file
+    path: s3://my-bucket/reports/report.*
+  - name: convert_report
+    type: converter
+    format: by_extension
+    extensions:
+      xlsx:
+        format: xlsx
+      tsv:
+        format: tsv
+```
+
+### TSV Format Options
+
+The TSV converter has no options. It converts a whole tab-separated file into one CSV record.
 
 ### CSV Format Options
 
