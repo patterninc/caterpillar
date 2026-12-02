@@ -28,7 +28,7 @@ The converter task transforms data between different formats. It receives record
 
 ### By Extension
 
-`format: by_extension` converts each record with the converter listed under `extensions` for the extension (lowercase, without the dot) of the file it was read from, taken from the `CATERPILLAR_FILE_NAME_WRITE` context key set by the `file` and `sftp` tasks. A record whose extension is not listed is an error.
+`format: by_extension` converts each record with the converter listed under `extensions` for the extension of the file it was read from (keys match case-insensitively, with or without the dot), taken from the `CATERPILLAR_FILE_NAME_WRITE` context key set by the `file` and `sftp` tasks. A record whose extension is not listed is an error.
 
 ```yaml
 tasks:

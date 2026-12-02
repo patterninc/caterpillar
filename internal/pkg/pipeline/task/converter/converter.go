@@ -60,7 +60,16 @@ func (c *core) UnmarshalYAML(unmarshal func(interface{}) error) error {
 	}
 
 	if m.Format == `by_extension` {
-		c.extensions = m.Extensions
+		if len(m.Extensions) == 0 {
+			return fmt.Errorf("format by_extension requires at least one entry under extensions")
+		}
+		c.extensions = make(map[string]*core, len(m.Extensions))
+		for ext, cv := range m.Extensions {
+			if cv == nil || cv.convert == nil {
+				return fmt.Errorf("extension %q: format must be one of the supported converters", ext)
+			}
+			c.extensions[strings.ToLower(strings.TrimPrefix(ext, `.`))] = cv
+		}
 		c.Base.Name = m.Name
 		return nil
 	}
@@ -95,7 +104,7 @@ func (c *core) Run(input <-chan *record.Record, output chan<- *record.Record) er
 		if c.extensions != nil {
 			fileName, _ := r.GetContextValue(string(task.CtxKeyFileNameWrite))
 			cv = c.extensions[strings.TrimPrefix(filepath.Ext(fileName), `.`)]
-			if cv == nil || cv.convert == nil {
+			if cv == nil {
 				return ack.Rejected(r.Context, fmt.Errorf("no converter configured for file %q", fileName))
 			}
 		}
