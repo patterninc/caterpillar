@@ -1,6 +1,7 @@
 package http
 
 import (
+	"math/rand/v2"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,8 +17,11 @@ const (
 	statusNilResponse = -1
 )
 
-// sleep is a var so tests can record waits instead of taking them.
-var sleep = time.Sleep
+// sleep and jitter are vars so tests can record waits and pin the draw.
+var (
+	sleep  = time.Sleep
+	jitter = rand.N[time.Duration]
+)
 
 func getStatusCode(response *http.Response) int {
 	if response == nil {
@@ -30,10 +34,10 @@ func (h *httpCore) handleBackoff(attempt int, response *http.Response) {
 	sleep(h.backoff(attempt, response, time.Now()))
 }
 
-// backoff is the wait before the next attempt. A 429 waits for Retry-After
-// when the server sends one, otherwise 2^attempt seconds. With max_backoff set,
-// a 429 waits the longer of the two, capped at max_backoff: a rate limiter's
-// Retry-After is the time to its next free slot, which many waiting clients share.
+// backoff is the wait before the next attempt. With max_backoff set, a 429
+// waits a random time between Retry-After and the longer of Retry-After and
+// 2^attempt seconds, capped at max_backoff: a rate limiter's Retry-After is the
+// time to its next free slot, which many waiting clients share.
 func (h *httpCore) backoff(attempt int, response *http.Response, now time.Time) time.Duration {
 	if getStatusCode(response) != http.StatusTooManyRequests {
 		return time.Duration(h.RetryDelay)
@@ -45,7 +49,9 @@ func (h *httpCore) backoff(attempt int, response *http.Response, now time.Time) 
 		}
 		return exponential(attempt)
 	}
-	return min(max(ra, exponential(attempt)), time.Duration(h.MaxBackoff))
+	ceiling := min(max(ra, exponential(attempt)), time.Duration(h.MaxBackoff))
+	floor := min(ra, ceiling)
+	return floor + jitter(ceiling-floor+1)
 }
 
 // exponential returns 2^attempt seconds, saturating instead of overflowing.

@@ -112,7 +112,7 @@ There is no cap on iterations: an expression that never returns `empty` loops fo
 | `timeout` | duration | `90s` | Request timeout |
 | `max_retries` | int | `3` | Maximum number of retry attempts |
 | `retry_delay` | duration | `1s` | Delay between retries |
-| `max_backoff` | duration | - | Set it to make a `429` wait the longer of `Retry-After` and 2^attempt seconds, capped at this value. Unset, a `429` waits exactly `Retry-After`, or 2^attempt seconds without it |
+| `max_backoff` | duration | - | Set it to make a `429` wait a random time from `Retry-After` up to the longer of `Retry-After` and 2^attempt seconds, capped at this value. Unset, a `429` waits exactly `Retry-After`, or 2^attempt seconds without it |
 | `expected_statuses` | string | `200` | Comma-separated list of expected HTTP status codes; ranges are allowed, e.g. `200..299,304` |
 | `oauth` | object | - | OAuth configuration (see OAuth section). Mutually exclusive with `auth` |
 | `auth` | object | - | Short-lived access token (see Access token). Mutually exclusive with `oauth` |
@@ -287,7 +287,7 @@ The task includes built-in retry logic:
 - Automatically retries failed requests
 - Configurable retry count and delay
 - Respects HTTP status codes for retry decisions
-- On `429`, waits for `Retry-After` (seconds or an HTTP date) when sent, otherwise 2^attempt seconds. With `max_backoff`, waits the longer of the two, up to `max_backoff`, so many clients behind one rate limiter spread out instead of retrying together
+- On `429`, waits for `Retry-After` (seconds or an HTTP date) when sent, otherwise 2^attempt seconds. With `max_backoff`, waits a random time from `Retry-After` up to the longer of the two, capped at `max_backoff`, so many clients behind one rate limiter spread out instead of retrying together
 - Can be configured to fail the pipeline on errors
 
 ## Security Considerations
