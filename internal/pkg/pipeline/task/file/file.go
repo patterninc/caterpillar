@@ -174,12 +174,20 @@ func newestByStem(paths []source) []source {
 	index := make(map[string]int, len(paths))
 
 	for _, p := range paths {
-		stem := strings.TrimSuffix(p.path, filepath.Ext(p.path))
-		if i, found := index[stem]; !found {
+		stem, base := p.path, filepath.Base(p.path)
+		if ext := filepath.Ext(base); ext != base {
+			stem = strings.TrimSuffix(p.path, ext)
+		}
+		i, found := index[stem]
+		switch {
+		case !found:
 			index[stem] = len(kept)
 			kept = append(kept, p)
-		} else if p.modified.After(kept[i].modified) {
+		case p.modified.After(kept[i].modified):
+			log.Printf("newest_by_stem: reading %s, skipping %s", p.path, kept[i].path)
 			kept[i] = p
+		default:
+			log.Printf("newest_by_stem: reading %s, skipping %s", kept[i].path, p.path)
 		}
 	}
 

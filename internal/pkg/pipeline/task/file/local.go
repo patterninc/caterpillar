@@ -17,12 +17,12 @@ const (
 	filePrefixLength = len(filePrefix)
 )
 
-type localReader struct{}
-
-var lclReader = localReader{}
+type localReader struct {
+	newestByStem bool
+}
 
 func newLocalReader(f *file) (reader, error) {
-	return &lclReader, nil
+	return &localReader{newestByStem: f.NewestByStem}, nil
 }
 
 func (r *localReader) read(path string) (io.ReadCloser, error) {
@@ -49,11 +49,15 @@ func (r *localReader) parse(glob string) ([]source, error) {
 
 	paths := make([]source, 0, len(matches))
 	for _, path := range matches {
-		info, err := os.Stat(path)
-		if err != nil {
-			return nil, err
+		s := source{path: path}
+		if r.newestByStem {
+			info, err := os.Stat(path)
+			if err != nil {
+				return nil, err
+			}
+			s.modified = info.ModTime()
 		}
-		paths = append(paths, source{path: path, modified: info.ModTime()})
+		paths = append(paths, s)
 	}
 
 	return paths, nil
