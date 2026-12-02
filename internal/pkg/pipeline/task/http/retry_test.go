@@ -1,6 +1,7 @@
 package http
 
 import (
+	"math"
 	"net/http"
 	"testing"
 	"time"
@@ -35,6 +36,8 @@ func TestBackoff(t *testing.T) {
 		{"max_backoff caps retry-after", 30 * time.Second, 1, resp429("120"), 30 * time.Second, 30 * time.Second},
 		{"max_backoff keeps a longer retry-after", 60 * time.Second, 1, resp429("10"), 10 * time.Second, 10 * time.Second},
 		{"max_backoff grows past a short retry-after", 60 * time.Second, 4, resp429("1"), 1 * time.Second, 16 * time.Second},
+		{"huge retry-after saturates", 0, 1, resp429("9223372037"), time.Duration(math.MaxInt64/time.Second) * time.Second, time.Duration(math.MaxInt64/time.Second) * time.Second},
+		{"huge retry-after with max_backoff", 60 * time.Second, 1, resp429("9223372037"), 60 * time.Second, 60 * time.Second},
 		{"max_backoff does not touch other statuses", 60 * time.Second, 9, nil, 2 * time.Second, 2 * time.Second},
 		{"other status uses retry_delay", 0, 1, &http.Response{StatusCode: http.StatusBadGateway, Header: http.Header{}}, 2 * time.Second, 2 * time.Second},
 		{"nil response uses retry_delay", 0, 1, nil, 2 * time.Second, 2 * time.Second},
