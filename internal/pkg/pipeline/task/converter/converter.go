@@ -2,6 +2,8 @@ package converter
 
 import (
 	"fmt"
+	"path/filepath"
+	"strings"
 
 	"github.com/patterninc/caterpillar/internal/pkg/pipeline/ack"
 	"github.com/patterninc/caterpillar/internal/pkg/pipeline/record"
@@ -21,12 +23,16 @@ type core struct {
 	task.Base `yaml:",inline" json:",inline"`
 	convert   func([]byte, string) ([]converterOutput, error) `yaml:"-" json:"-"`
 	Delimiter string                                          `yaml:"delimiter,omitempty" json:"delimiter,omitempty" default:"\t"`
+
+	extensions map[string]*core
 }
 
 type mapper struct {
 	Name      string `yaml:"name" json:"name"`
 	Format    string `yaml:"format" json:"format"`
 	Delimiter string `yaml:"delimiter,omitempty" json:"delimiter,omitempty" default:"\t"`
+
+	Extensions map[string]*core `yaml:"extensions,omitempty" json:"extensions,omitempty"`
 }
 
 func New() (task.Task, error) {
@@ -40,6 +46,7 @@ func (c *core) UnmarshalYAML(unmarshal func(interface{}) error) error {
 		`csv`:      new(csv),
 		`html`:     new(html),
 		`sst`:      new(sst),
+		`tsv`:      new(tsv),
 		`xlsx`:     new(xlsx),
 		`xls`:      new(xls),
 		`eml`:      new(eml),
@@ -50,6 +57,21 @@ func (c *core) UnmarshalYAML(unmarshal func(interface{}) error) error {
 	m := &mapper{}
 	if err := unmarshal(&m); err != nil {
 		return err
+	}
+
+	if m.Format == `by_extension` {
+		if len(m.Extensions) == 0 {
+			return fmt.Errorf("format by_extension requires at least one entry under extensions")
+		}
+		c.extensions = make(map[string]*core, len(m.Extensions))
+		for ext, cv := range m.Extensions {
+			if cv == nil || cv.convert == nil {
+				return fmt.Errorf("extension %q: format must be one of the supported converters", ext)
+			}
+			c.extensions[strings.ToLower(strings.TrimPrefix(ext, `.`))] = cv
+		}
+		c.Base.Name = m.Name
+		return nil
 	}
 
 	obj, found := formats[m.Format]
@@ -78,7 +100,16 @@ func (c *core) Run(input <-chan *record.Record, output chan<- *record.Record) er
 			break
 		}
 
-		outputs, err := c.convert(r.Data, c.Delimiter)
+		cv := c
+		if c.extensions != nil {
+			fileName, _ := r.GetContextValue(string(task.CtxKeyFileNameWrite))
+			cv = c.extensions[strings.TrimPrefix(filepath.Ext(fileName), `.`)]
+			if cv == nil {
+				return ack.Rejected(r.Context, fmt.Errorf("no converter configured for file %q", fileName))
+			}
+		}
+
+		outputs, err := cv.convert(r.Data, cv.Delimiter)
 		if err != nil {
 			return ack.Rejected(r.Context, err)
 		}
