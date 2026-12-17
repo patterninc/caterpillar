@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/itchyny/gojq"
@@ -20,6 +21,7 @@ import (
 const (
 	templateName     = `render`
 	placeholderRegex = "([a-zA-Z0-9_-]+?)"
+	s3ReadTimeout    = 30 * time.Second
 )
 
 // Generic String type that can evaluate both macro and context templates
@@ -121,7 +123,8 @@ func readS3Config(uri string) ([]byte, error) {
 	if region == "" {
 		region = "us-west-2"
 	}
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), s3ReadTimeout)
+	defer cancel()
 	client, err := s3client.New(ctx, region)
 	if err != nil {
 		return nil, err
