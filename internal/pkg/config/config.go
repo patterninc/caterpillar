@@ -22,14 +22,6 @@ const (
 	placeholderRegex = "([a-zA-Z0-9_-]+?)"
 )
 
-type s3ObjectGetter interface {
-	GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error)
-}
-
-var newS3Client = func(ctx context.Context, region string) (s3ObjectGetter, error) {
-	return s3client.New(ctx, region)
-}
-
 // Generic String type that can evaluate both macro and context templates
 type String string
 
@@ -130,7 +122,7 @@ func readS3Config(uri string) ([]byte, error) {
 		region = "us-west-2"
 	}
 	ctx := context.Background()
-	client, err := newS3Client(ctx, region)
+	client, err := s3client.New(ctx, region)
 	if err != nil {
 		return nil, err
 	}
