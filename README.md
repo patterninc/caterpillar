@@ -43,6 +43,16 @@ The system is particularly useful for:
    ./caterpillar -conf test/pipelines/hello_name.yaml
    ```
 
+`-conf` also accepts an S3 URI containing plain YAML:
+
+```bash
+./caterpillar -conf s3://my-bucket/path/pipeline.yaml
+```
+
+S3 config reads use the standard AWS credential chain and the `AWS_REGION`
+environment variable, defaulting to `us-west-2`. Local paths and template
+functions work the same way for both sources.
+
 ### Docker Image
 
 CI builds `build/Dockerfile` for linux/amd64 and linux/arm64 and publishes it to Docker Hub as the multi-arch image `patternoss/caterpillar`:

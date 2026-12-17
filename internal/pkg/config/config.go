@@ -1,21 +1,34 @@
 package config
 
 import (
+	"context"
+	"fmt"
+	"io"
 	"os"
 	"strings"
 	"text/template"
 
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/itchyny/gojq"
 	"gopkg.in/yaml.v3"
 
 	"github.com/patterninc/caterpillar/internal/pkg/jq"
 	"github.com/patterninc/caterpillar/internal/pkg/pipeline/record"
+	s3client "github.com/patterninc/caterpillar/internal/pkg/pipeline/task/file/s3_client"
 )
 
 const (
 	templateName     = `render`
 	placeholderRegex = "([a-zA-Z0-9_-]+?)"
 )
+
+type s3ObjectGetter interface {
+	GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error)
+}
+
+var newS3Client = func(ctx context.Context, region string) (s3ObjectGetter, error) {
+	return s3client.New(ctx, region)
+}
 
 // Generic String type that can evaluate both macro and context templates
 type String string
@@ -52,8 +65,7 @@ func (s String) GetJQ(r *record.Record) (*jq.Query, error) {
 
 func Load(configFile string, obj interface{}) error {
 
-	// read full file content
-	content, err := os.ReadFile(configFile)
+	content, err := readConfigFile(configFile)
 	if err != nil {
 		return err
 	}
@@ -90,4 +102,42 @@ func Load(configFile string, obj interface{}) error {
 
 	return nil
 
+}
+
+func readConfigFile(configFile string) ([]byte, error) {
+	if !strings.HasPrefix(configFile, "s3://") {
+		return os.ReadFile(configFile)
+	}
+
+	content, err := readS3Config(configFile)
+	if err != nil {
+		return nil, fmt.Errorf("read config %q: %w", configFile, err)
+	}
+	return content, nil
+}
+
+func readS3Config(uri string) ([]byte, error) {
+	bucket, key, err := s3client.ParseURI(uri)
+	if err != nil {
+		return nil, err
+	}
+	if key == "" {
+		return nil, fmt.Errorf("invalid S3 URI: %s", uri)
+	}
+
+	region := os.Getenv("AWS_REGION")
+	if region == "" {
+		region = "us-west-2"
+	}
+	ctx := context.Background()
+	client, err := newS3Client(ctx, region)
+	if err != nil {
+		return nil, err
+	}
+	object, err := client.GetObject(ctx, &s3.GetObjectInput{Bucket: &bucket, Key: &key})
+	if err != nil {
+		return nil, err
+	}
+	defer object.Body.Close()
+	return io.ReadAll(object.Body)
 }
