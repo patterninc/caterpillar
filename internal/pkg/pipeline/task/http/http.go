@@ -51,6 +51,7 @@ type httpCore struct {
 	Timeout          duration.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
 	MaxRetries       int               `yaml:"max_retries,omitempty" json:"max_retries,omitempty"`
 	RetryDelay       duration.Duration `yaml:"retry_delay,omitempty" json:"retry_delay,omitempty"`
+	MaxBackoff       duration.Duration `yaml:"max_backoff,omitempty" json:"max_backoff,omitempty"`
 	IgnoreError      bool              `yaml:"ignore_error,omitempty" json:"ignore_error,omitempty"`
 	client           *http.Client
 	clientOnce       sync.Once
@@ -128,6 +129,7 @@ func (h *httpCore) newFromInput(data []byte) (*httpCore, error) {
 		Timeout:          h.Timeout,
 		MaxRetries:       h.MaxRetries,
 		RetryDelay:       h.RetryDelay,
+		MaxBackoff:       h.MaxBackoff,
 		IgnoreError:      h.IgnoreError,
 	}
 
