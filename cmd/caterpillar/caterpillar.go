@@ -17,7 +17,7 @@ var (
 
 func init() {
 
-	flag.StringVar(&configFile, `conf`, ``, `config file`)
+	flag.StringVar(&configFile, `conf`, ``, `config file path or s3:// URI`)
 	flag.Parse()
 
 	if configFile == `` {
