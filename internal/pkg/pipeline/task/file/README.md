@@ -32,6 +32,7 @@ In read mode, two values are stored in each record's context:
 | `name` | string | - | Task name for identification |
 | `type` | string | `file` | Must be "file" |
 | `path` | string | `/tmp/caterpillar.txt` | File path or S3 URL (`s3://bucket/key`); glob patterns supported in read mode |
+| `newest_by_stem` | bool | `false` | Read only: of files in the same directory whose names differ only by extension (e.g. `report.xlsx` and `report.tsv`), read only the most recently modified one (S3 `LastModified` or local modification time) |
 | `region` | string | `us-west-2` | AWS region for S3 operations |
 | `storage_class` | string | `STANDARD` | S3 **write** only: on `PutObject`. Ignored for local paths. See [S3 storage class](#s3-storage-class). |
 | `tags` | map[string]string | - | S3 **write** only: object tags applied on `PutObject`. Ignored for local paths. Values support macros and context templates. See [S3 object tags](#s3-object-tags). |
